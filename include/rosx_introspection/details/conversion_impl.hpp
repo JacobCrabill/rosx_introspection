@@ -177,7 +177,7 @@ inline void checkUpperLimit(const From& from)
 template <typename From, typename To>
 inline void checkUpperLimitFloat(const From& from)
 {
-  if (from > std::numeric_limits<To>::max())
+  if (from > static_cast<From>(std::numeric_limits<To>::max()))
   {
     throw RangeException("Value too large.");
   }
@@ -186,7 +186,7 @@ inline void checkUpperLimitFloat(const From& from)
 template <typename From, typename To>
 inline void checkLowerLimitFloat(const From& from)
 {
-  if (from < -std::numeric_limits<To>::max())
+  if (from < static_cast<From>(-std::numeric_limits<To>::max()))
   {
     throw RangeException("Value too small.");
   }
@@ -195,7 +195,7 @@ inline void checkLowerLimitFloat(const From& from)
 template <typename From, typename To>
 inline void checkLowerLimit(const From& from)
 {
-  if (from < std::numeric_limits<To>::min())
+  if (from < static_cast<From>(std::numeric_limits<To>::min()))
   {
     throw RangeException("Value too small.");
   }

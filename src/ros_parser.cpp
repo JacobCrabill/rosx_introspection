@@ -96,7 +96,6 @@ bool Parser::deserialize(Span<const uint8_t> buffer, FlatMessage* flat_container
 
   deserializeImpl = [&](const ROSMessage* msg, FieldLeaf tree_leaf, bool store) {
     size_t index_s = 0;
-    size_t index_m = 0;
 
     for (const ROSField& field : msg->fields())
     {
@@ -144,7 +143,7 @@ bool Parser::deserialize(Span<const uint8_t> buffer, FlatMessage* flat_container
       {
         ExpandVectorIfNecessary(flat_container->blob, blob_index);
 
-        if (array_size > deserializer->bytesLeft())
+        if (array_size > static_cast<int32_t>(deserializer->bytesLeft()))
         {
           throw std::runtime_error("Buffer overrun in deserializeIntoFlatContainer "
                                    "(blob)");
@@ -222,10 +221,6 @@ bool Parser::deserialize(Span<const uint8_t> buffer, FlatMessage* flat_container
         }  // end for array_size
       }
 
-      if (field_type.typeID() == OTHER)
-      {
-        index_m++;
-      }
       index_s++;
     }  // end for fields
   };   // end of lambda
@@ -262,9 +257,6 @@ bool Parser::deserializeIntoJson(Span<const uint8_t> buffer, std::string* json_t
   std::function<void(const ROSMessage*, rapidjson::Value&)> deserializeImpl;
 
   deserializeImpl = [&](const ROSMessage* msg_node, rapidjson::Value& json_value) {
-    size_t index_s = 0;
-    size_t index_m = 0;
-
     for (const ROSField& field : msg_node->fields())
     {
       if (field.isConstant() && ignore_constants)
@@ -396,14 +388,8 @@ bool Parser::deserializeIntoJson(Span<const uint8_t> buffer, std::string* json_t
           json_value.AddMember(field_name, array_value, alloc);
         }
       }  // end for array_size
-
-      if (field_type.typeID() == OTHER)
-      {
-        index_m++;
-      }
-      index_s++;
-    }  // end for fields
-  };   // end of lambda
+    }    // end for fields
+  };     // end of lambda
 
   FieldLeaf rootnode;
   rootnode.node = _schema->field_tree.croot();
@@ -448,9 +434,6 @@ bool Parser::serializeFromJson(const std::string_view json_string,
   std::function<void(const ROSMessage*, rapidjson::Value*)> serializeImpl;
 
   serializeImpl = [&](const ROSMessage* msg_node, rapidjson::Value* json_value) {
-    size_t index_s = 0;
-    size_t index_m = 0;
-
     for (const ROSField& field : msg_node->fields())
     {
       if (field.isConstant())
@@ -482,7 +465,7 @@ bool Parser::serializeFromJson(const std::string_view json_string,
       }
       if (has_json_value && is_fixed_array)
       {
-        int actual_size = (*json_value)[field_name.s].GetArray().Size();
+        size_t actual_size = (*json_value)[field_name.s].GetArray().Size();
         if (array_size != actual_size)
         {
           throw std::runtime_error(std::string("Fixed array size mismatch in field: ") +
@@ -492,7 +475,7 @@ bool Parser::serializeFromJson(const std::string_view json_string,
 
       const auto type_id = field_type.typeID();
 
-      for (int i = 0; i < array_size; i++)
+      for (size_t i = 0; i < array_size; i++)
       {
         // is !has_json_value , we will serialize a zero value
         rapidjson::Value zero_value = rapidjson::Value(0);
@@ -550,11 +533,12 @@ bool Parser::serializeFromJson(const std::string_view json_string,
 
           case DURATION:
           case TIME: {
-            uint32_t secs = value_field->GetObject()["secs"].GetInt();
+            const uint32_t secs = value_field->GetObject()["secs"].GetInt();
             serializer->serializeUInt32(secs);
 
-            uint32_t nsecs = value_field->GetObject()["nsecs"].GetInt();
-            serializer->serializeUInt32(secs);
+            const uint32_t nsecs = value_field->GetObject()["nsecs"].GetInt();
+            // TODO:[JC] - I think I just fixed a bug?  (was 'secs', not 'nsecs')
+            serializer->serializeUInt32(nsecs);
           }
           break;
 
@@ -585,14 +569,8 @@ bool Parser::serializeFromJson(const std::string_view json_string,
           break;
         }  // end switch
       }    // end for array
-
-      if (field_type.typeID() == OTHER)
-      {
-        index_m++;
-      }
-      index_s++;
-    }  // end for fields
-  };   // end of lambda
+    }      // end for fields
+  };       // end of lambda
 
   auto root_msg =
       _schema->field_tree.croot()->value()->getMessagePtr(_schema->msg_library);
